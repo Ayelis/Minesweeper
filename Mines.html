@@ -1,0 +1,339 @@
+<html>
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
+    <title>iMines v2014.05.15/01:35</title>
+<script><!-- //Define Array and Observer Functions
+
+//----------------------------------------
+//MultiDimensionalArray routine by David Nishimoto
+function createArray(irows,icols){
+  var i;
+  var j;
+  var a;
+  a=new Array(irows);
+  for(i=0;i<irows;i++){
+    a[i]=new Array(icols);
+    for(j=0;j<icols;j++){
+      a[i][j]="";
+    }
+  }
+  return (a);
+}
+//End David's Array Code
+//----------------------------------------
+
+//----------------------------------------
+//Observer routines by Addy Osmani
+function ObserverList(){
+  this.observerList = [];
+}
+ObserverList.prototype.add = function( obj ){
+  return this.observerList.push( obj );
+};
+ObserverList.prototype.count = function(){
+  return this.observerList.length;
+};
+ObserverList.prototype.get = function( index ){
+  if( index > -1 && index < this.observerList.length ){
+    return this.observerList[ index ];
+  }
+};
+ObserverList.prototype.indexOf = function( obj, startIndex ){
+  var i = startIndex;
+ 
+  while( i < this.observerList.length ){
+    if( this.observerList[i] === obj ){
+      return i;
+    }
+    i++;
+  }
+ 
+  return -1;
+};
+ObserverList.prototype.removeAt = function( index ){
+  this.observerList.splice( index, 1 );
+};
+function Subject(){
+  this.observers = new ObserverList();
+}
+Subject.prototype.addObserver = function( observer ){
+  this.observers.add( observer );
+};
+Subject.prototype.removeObserver = function( observer ){
+  this.observers.removeAt( this.observers.indexOf( observer, 0 ) );
+};
+Subject.prototype.notify = function( context ){
+  var observerCount = this.observers.count();
+  for(var i=0; i < observerCount; i++){
+    this.observers.get(i).update( context );
+  }
+};
+function extend( extension, obj ){ // Extend an object with an extension
+  for ( var key in extension ){
+    obj[key] = extension[key];
+  }
+}
+//End Addy's Observer Code
+//----------------------------------------
+
+//--></script>
+
+<script><!-- //Define Game Functions
+//----------------------------------------
+//Author: Steve Mattison
+
+function Observer(){ // The Observer
+  this.update = function(){
+    if(this.dataset.checkedFlag=="false"){
+      this.dataset.checkedFlag="true";
+      var coords=this.id;
+      var x=(Math.floor(coords/100)); //Parse the coordinates out of the object ID
+      var y=coords-(Math.floor(coords/100)*100);
+      var TotalMines=0;
+      TotalMines=checkNearbyMines(x,y); //Check for nearby mines
+      showTile(coords,' ','0px solid gray'); //Reveal tile as empty by default
+      if(TotalMines==0)
+        this.notify(); //If tile is empty, broadcast a notification
+      else
+        showTile(coords,TotalMines,'0px solid gray'); //Nearby mines exist, so display number
+    }
+  }
+}
+
+//------------------
+/*
+Changelog:
+v2010.08.23/01:15 - Created Minesweeper Clone
+v2014.05.15/01:00 - Implemented Observer Pattern
+
+done:
+5/14 - Created a recursive loop. Solution: Keep track of which tiles were already checked.
+5/15 - Observer pattern successfully implemented.
+todo:
+Eliminate recursion
+Check Nearby Mines using Observer Variables instead of checkNearbyMines function?
+Get rid of hard coded constraints?
+*/
+//------------------
+
+function addListeners(){ //Set up Observer pattern; Each tile "listens" to the tiles next to it
+  for(y=TileOffset;y<MaxVert;y++){
+    for(x=TileOffset;x<MaxHoriz;x++){
+      coords=""+x+y;
+      tile=document.getElementById(coords);
+      tile.dataset.checkedFlag="false";
+      extend( new Subject(), tile ); //Extend the tile with the Subject class
+      extend( new Observer(), tile ); //Extend the tile with the Observer class
+      for(Horiz=x-1;Horiz<x+2;Horiz++){
+        for(Vert=y-1; Vert<y+2;Vert++){
+          NeighbourCoords=""+Horiz+Vert; //For each neighbour
+          if((Horiz!=x || Vert!=y) && (Horiz>=TileOffset && Vert>=TileOffset && Horiz<MaxHoriz && Vert<MaxVert)){
+            tile.addObserver(document.getElementById(NeighbourCoords)); //Subscribe to events
+          }
+        }
+      }
+    }
+  }
+}
+
+function setupGame(){ //Place mines on the minefield
+  var MineIterate=0;
+  while(MineIterate<MaxMines){ //Until max mines have been reached
+    x=Math.round((Math.random(1)*(MaxHoriz-TileOffset))-0.5)+TileOffset;
+    y=Math.round((Math.random(1)*(MaxVert-TileOffset))-0.5)+TileOffset;
+    if(area[x][y]!=1){ //Only where no mine exists already
+      area[x][y]=1;
+      MineIterate++;
+    }
+  }
+}
+
+function showTile(name, text, border){ //Change tile button text
+  if(text) document.getElementById(name).value=text;
+  if(border) document.getElementById(name).style.border=border;
+}
+function showNotice(texts,color){ //Change notification text
+  document.getElementById('notice').innerHTML=texts;
+  document.getElementById('notice').style.backgroundColor = color;
+}
+function showReveal(IsDead){ //Reveal all the mines
+  for(y=TileOffset;y<MaxVert;y++){
+    for(x=TileOffset;x<MaxHoriz;x++){
+      coords=(x*100)+y;
+      var TotalMines=0;
+      //check nearby
+      for(Horiz=x-1;Horiz<x+2;Horiz++){
+        for(Vert=y-1; Vert<y+2;Vert++){
+          if(area[Horiz][Vert]==1 && (Horiz!=x || Vert!=y))
+            TotalMines=TotalMines+1;
+        }
+      }
+      if(area[x][y]==1){
+        showTile(coords,'*','');
+        if(IsDead==1){
+          showTile(coords,'','1px solid red');
+        }
+      }else if(TotalMines>0 && IsDead==0)
+        showTile(coords,TotalMines,'0px solid gray');
+      else if(IsDead==0)
+        showTile(coords," ",'0px solid gray');
+    }
+  }
+}
+
+function checkWin(){ //Check for the win condition and display game progress
+  TotalMines=0;
+  for(y=TileOffset;y<MaxVert;y++){
+    for(x=TileOffset;x<MaxHoriz;x++){
+      coords=(x*100)+y;
+      if(document.getElementById(coords).value=="#")
+        TotalMines=TotalMines+1;
+    }
+  }
+  if(TotalMines==MaxMines)
+    return true;
+
+  else if(TotalMines>0 && GameOver!=1){
+
+    if((TotalMines-MaxMines)>1)
+      var SpacePlural='s';
+    else
+      var SpacePlural='';
+
+    if(TotalMines-MaxMines<10)
+      showNotice((TotalMines-MaxMines)+" space"+SpacePlural+" left...","#ccccFF");
+    else if(TotalMines<MaxMines*2)
+      showNotice("Just a few more to go!","#ccccFF");
+    else if(TotalMines<((MaxHoriz-TileOffset)*(MaxVert-TileOffset))/2)
+      showNotice("Halfway there!","#ccccFF");
+
+  }else
+    return false;
+}
+function checkNearbyMines(x,y){ //Scan surrounding squares and count the mines
+  var CountMines=0;
+  
+  //check nearby
+  for(CheckHoriz=x-1;CheckHoriz<x+2;CheckHoriz++){
+    for(CheckVert=y-1;CheckVert<y+2;CheckVert++){
+      if(area[CheckHoriz][CheckVert]==1 && (CheckHoriz!=x || CheckVert!=y) && (CheckHoriz>=TileOffset && CheckVert>=TileOffset && CheckHoriz<MaxHoriz && CheckVert<MaxVert))
+        CountMines=CountMines+1;
+    }
+  }
+
+  return CountMines;
+}
+
+function resetChecks(){
+  for(y=TileOffset;y<MaxVert;y++){
+    for(x=TileOffset;x<MaxHoriz;x++){
+      document.getElementById(""+x+y).dataset.checkedFlag=false;
+    }
+  }
+}
+
+function doReset(){ //Restart the game: Cover all tiles, run set up routine
+  showNotice("Resetting...","#ccccFF");
+  for(y=TileOffset;y<MaxVert;y++){
+    for(x=TileOffset;x<MaxHoriz;x++){
+      area[x][y]=0;
+      coords=(x*100)+y;
+      showTile(coords,"#",'1px solid black');
+    }
+  }
+  setupGame();
+  GameOver=0; //Game no longer over
+  showNotice("New Game Started! - "+MaxMines+" mines","#FFFFFF");
+}
+function doClick(coords){ //Main game handler
+  ClickedTile=document.getElementById(coords);
+  //If any button is clicked
+  showNotice("...","#FFFFFF"); //Change info box to show activity
+  //If the game has already been completed, change the notice to display an additional restart link
+  if(GameOver==1)
+    showNotice("Click <a href='#' onclick='javascript:doReset();'>Restart</a> to continue!","#FFFFFF"); //Inform the player
+  else if(ClickedTile.value=="#"){ //If the tile is covered
+    showTile(coords,' ','0px solid gray'); //Reveal tile as empty by default
+    x=(Math.floor(coords/100)); //Parse the coordinates out of the object ID
+    y=coords-(Math.floor(coords/100)*100);
+    if(area[x][y]==1){ //Clicked on a mine
+      showTile(coords,'*','1px solid red'); //Change tile to mine
+      showNotice('BANG! - You Lose!',"#FF9999"); //Inform the player
+      GameOver=1; //Set game over flag
+      showReveal(1); //Show all the mines
+    } else { //Clicked on an empty space; check for nearby mines
+      var TotalMines=checkNearbyMines(x,y);
+      if(TotalMines==0){ //No nearby mines; start clear routine
+        resetChecks();
+        ClickedTile.notify(); //Clicked tiles broadcast a notification
+      }else
+        showTile(coords,TotalMines,'0px solid gray'); //Nearby mines exist, so display number
+    } //endif mine
+  } //endif covered
+  
+  //If the game is completed
+  if(checkWin()){
+    showNotice("Congratulations!","#99FF99"); //Inform the player
+    GameOver=1;
+    showReveal(0);
+  }
+} //function
+//--></script>
+
+    <style>
+    #notice{ border:1px solid black; width:300px; }
+    input{ border:1px solid black; width:20px; height:20px; text-align:center; }
+    </style>
+
+  </head>
+  <body>
+  
+    <h1>iMines</h1>
+
+    <script><!-- //Define Variables
+      var MaxHoriz=15; //Width of the field
+      var MaxVert=25; //Height of the field
+
+      var EasyDifficulty=Math.floor((MaxHoriz*MaxVert)/15);
+      var MedDifficulty=Math.floor((MaxHoriz*MaxVert)/10);
+      var HardDifficulty=Math.floor((MaxHoriz*MaxVert)/5);
+
+      var MaxMines=MedDifficulty; //Number of mines
+
+      var x;
+      var y;
+      var z;
+      var coords;
+
+      var GameOver=0; //game over condition
+      var TileOffset=10;
+      MaxHoriz=MaxHoriz+TileOffset;
+      MaxVert=MaxVert+TileOffset;
+      var area=createArray(MaxHoriz+1,MaxVert+1);
+    //--></script>
+
+    <script><!-- //Set up game grid
+      document.write ('    <table cellpadding=0 cellspacing=0>');
+
+      for(y=TileOffset;y<MaxVert;y++){
+        document.write ('  <tr>');
+        for(x=TileOffset;x<MaxHoriz;x++){
+          document.write ('  <td><input type="button" id="'+x+y+'" onClick="javascript:doClick(\''+x+y+'\');" value="#"></td>');
+        }
+        document.write ('  </tr>');
+      }
+
+      document.write ('    </table>');
+      
+      document.write ('<a href="#" onclick="javascript:doReset();">Restart</a><br><br>');
+      document.write ('<div id=notice>New Game Started! - '+MaxMines+' mines</div>');
+
+      addListeners();
+      setupGame();
+    //--></script>
+
+    <div style="width:300px; text-align:justify;">
+      <small>Instructions: Click any square on the grid above. Squares next to any number of mines (straight or diagonally) will show you the number of nearby mines. Squares not next to a mine will be cleared, along with any adjacent clear squares in all directions, until a square near a mine is reached. Uncovering a mine will end your game. Uncover every other space besides mines to win!</small>
+    </div>
+  </body>
+</html>
